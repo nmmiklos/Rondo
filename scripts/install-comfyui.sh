@@ -148,6 +148,7 @@ program() {
     rm -rf -- "$root/venv"
     mkdir -p "$TMPDIR"
     if [[ ! -x $uv ]]; then
+        rm -rf -- "$root/uv" # of a run that was interrupted
         python3 -m venv "$root/uv"
         "$root/uv/bin/pip" install --quiet "uv==$uv_version"
     fi

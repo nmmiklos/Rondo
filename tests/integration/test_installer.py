@@ -153,7 +153,7 @@ def test_does_nothing_if_it_does_not_understand(install, tmp_path, option, direc
 
 
 @pytest.mark.parametrize(
-    "step", ["clone", "qwen", "-m venv", "uv venv", "torchvision", "--requirement", "freeze"]
+    "step", ["clone", "qwen", "-m venv", "uv==", "uv venv", "torchvision", "--requirement", "freeze"]
 )
 def test_goes_on_after_an_interruption(install, root, step):
     assert install(trouble={step: "both die"}).code == -signal.SIGKILL
