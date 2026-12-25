@@ -1,0 +1,12 @@
+{
+  "mcp": {
+    "servers": {
+      "orchestrator": {
+        "type": "local",
+        "command": ["/path/to/Rondo/.venv/bin/ai-orchestrator", "mcp"],
+        "codemode": false,
+        "timeout": { "execution": 3600000 }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Copy to ~/.config/systemd/user/, adjust ExecStart, then:
+#
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now ai-orchestrator.service
+
+[Unit]
+Description=Local AI orchestrator
+# Only an order, not a dependency. When the session ends this service stops first, so it can
+# still put the LLM back. Put the name of your unit here.
+After=strata.service
+
+[Service]
+Type=exec
+ExecStart=%h/path/to/Rondo/.venv/bin/ai-orchestrator daemon
+Restart=on-failure
+RestartSec=5
+# 2 is a mistake in the configuration, or a second daemon. Trying again does not help.
+RestartPreventExitStatus=2
+# SIGTERM goes to the daemon alone. It cancels the running job, stops the backend and loads the
+# LLM again. Has to be longer than timeouts.shutdown_grace_s, which is 240 s by default.
+KillMode=mixed
+TimeoutStopSec=270
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

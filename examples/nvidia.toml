@@ -1,0 +1,23 @@
+# Pictures on a notebook with an NVIDIA card of 4 GB, inside WSL2 and without an LLM. The guide is
+# docs/nvidia.md. Not started on an NVIDIA card yet: the numbers are from an AMD card on which another
+# program held most of the memory (docs/backends/comfyui.md, Smaller cards).
+#
+#   ai-orchestrator --config examples/nvidia.toml try
+
+mode = "live"
+
+[gpu]
+probe = "nvidia"                # "torch" asks PyTorch instead, if the driver's library does not answer
+# pci_address = "0000:01:00.0"  # only needed if there is more than one NVIDIA GPU
+
+[[backends]]
+name = "comfyui"
+kind = "comfyui"
+
+# The files are those of `scripts/install-comfyui.sh --nvidia --small`, half as large as the usual ones.
+[backends.options]
+diffusion_model = "flux-2-klein-4b-fp8.safetensors"
+text_encoder = "qwen_3_4b_fp4_flux2.safetensors"
+memory_flags = ["--disable-comfy-compiler"]  # ComfyUI itself moves the models between RAM and card
+vram_mib = 2000                              # has to be free at the start, plus the margin; it takes all there is
+ram_mib = 11000

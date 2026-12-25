@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Rondo: the theme comes back after every episode</title>
+  <rect width="64" height="64" rx="14" fill="#14213d"/>
+  <g fill="none" stroke-width="8">
+    <path d="M21.79 16.57A18.5 18.5 0 0 1 42.21 16.57" stroke="#4a9df2"/>
+    <path d="M44.50 18.36A18.5 18.5 0 0 1 50.06 28.00" stroke="#f47230"/>
+    <path d="M50.47 30.87A18.5 18.5 0 0 1 40.25 48.56" stroke="#4a9df2"/>
+    <path d="M37.56 49.64A18.5 18.5 0 0 1 26.44 49.64" stroke="#00b894"/>
+    <path d="M23.75 48.56A18.5 18.5 0 0 1 13.53 30.87" stroke="#4a9df2"/>
+    <path d="M13.94 28.00A18.5 18.5 0 0 1 19.50 18.36" stroke="#f2a600"/>
+  </g>
+</svg>

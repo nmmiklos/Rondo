@@ -1,0 +1,25 @@
+# Look, but do not touch. The GPU and the LLM service are the real ones, but a job that would
+# need the LLM to make room is refused before anything happens. A good first step on a real
+# machine: `status`, `resources` and `plan` show what the orchestrator would see and do.
+#
+#   ai-orchestrator --config examples/observe.toml daemon
+#   ai-orchestrator --config examples/observe.toml plan image.generate prompt=x
+
+mode = "live"
+
+[gpu]
+probe = "amd"
+# pci_address = "0000:03:00.0"  # only needed if there is more than one AMD GPU
+
+[[services]]
+name = "glimmer"
+kind = "strata"
+base_url = "http://127.0.0.1:8082"
+model = "muse-glimmer-1.5-30b"  # has to match what /health says; proves it is the right server
+expected_vram_mib = 14900
+allow_control = false           # the default; written down because it is the point of this file
+# api_key_file = "~/path/to/strata/api.key"  # without it `status` cannot tell whether the LLM is busy
+
+[[backends]]
+name = "mock-image"
+kind = "mock-image"

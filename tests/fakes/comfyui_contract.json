@@ -1,0 +1,353 @@
+{
+ "version": "0.50.0",
+ "takes_a_value": {
+  "-h": false,
+  "--help": false,
+  "--listen": true,
+  "--port": true,
+  "--tls-keyfile": true,
+  "--tls-certfile": true,
+  "--enable-cors-header": true,
+  "--max-upload-size": true,
+  "--base-directory": true,
+  "--extra-model-paths-config": true,
+  "--output-directory": true,
+  "--temp-directory": true,
+  "--input-directory": true,
+  "--previews-directory": true,
+  "--auto-launch": false,
+  "--disable-auto-launch": false,
+  "--cuda-device": true,
+  "--default-device": true,
+  "--cuda-malloc": false,
+  "--disable-cuda-malloc": false,
+  "--force-fp32": false,
+  "--force-fp16": false,
+  "--fp32-unet": false,
+  "--fp64-unet": false,
+  "--bf16-unet": false,
+  "--fp16-unet": false,
+  "--fp8_e4m3fn-unet": false,
+  "--fp8_e5m2-unet": false,
+  "--fp8_e8m0fnu-unet": false,
+  "--fp16-vae": false,
+  "--fp32-vae": false,
+  "--bf16-vae": false,
+  "--cpu-vae": false,
+  "--fp8_e4m3fn-text-enc": false,
+  "--fp8_e5m2-text-enc": false,
+  "--fp16-text-enc": false,
+  "--fp32-text-enc": false,
+  "--bf16-text-enc": false,
+  "--fp16-intermediates": false,
+  "--force-channels-last": false,
+  "--oneapi-device-selector": true,
+  "--supports-fp8-compute": false,
+  "--enable-triton-backend": false,
+  "--disable-triton-backend": false,
+  "--preview-method": true,
+  "--preview-size": true,
+  "--cache-ram": true,
+  "--cache-classic": false,
+  "--cache-lru": true,
+  "--cache-none": false,
+  "--high-ram": false,
+  "--force-output-rerun": false,
+  "--max-concurrent-workflows": true,
+  "--use-split-cross-attention": false,
+  "--use-quad-cross-attention": false,
+  "--use-pytorch-cross-attention": false,
+  "--use-sage-attention": false,
+  "--use-flash-attention": false,
+  "--use-ck-attention": false,
+  "--disable-xformers": false,
+  "--force-upcast-attention": false,
+  "--dont-upcast-attention": false,
+  "--enable-manager": false,
+  "--enable-agent": false,
+  "--disable-manager-ui": false,
+  "--enable-manager-legacy-ui": false,
+  "--gpu-only": false,
+  "--highvram": false,
+  "--lowvram": false,
+  "--novram": false,
+  "--cpu": false,
+  "--reserve-vram": true,
+  "--vram-headroom": true,
+  "--disable-nvml-pressure": false,
+  "--async-offload": true,
+  "--disable-async-offload": false,
+  "--disable-dynamic-vram": false,
+  "--enable-dynamic-vram": false,
+  "--fast-disk": false,
+  "--disable-fast-disk": false,
+  "--disable-cuda-graphs": false,
+  "--disable-comfy-compiler": false,
+  "--assert-graph-breaks": false,
+  "--force-non-blocking": false,
+  "--default-hashing-function": true,
+  "--disable-smart-memory": false,
+  "--deterministic": false,
+  "--fast": true,
+  "--debug-hang": false,
+  "--disable-pinned-memory": false,
+  "--mmap-torch-files": false,
+  "--disable-mmap": false,
+  "--dont-print-server": false,
+  "--disable-product-tips": false,
+  "--quick-test-for-ci": false,
+  "--windows-standalone-build": false,
+  "--disable-metadata": false,
+  "--disable-all-custom-nodes": false,
+  "--whitelist-custom-nodes": true,
+  "--disabled-nodes-config": true,
+  "--disable-partner-nodes": false,
+  "--offline": false,
+  "--disable-api-nodes": false,
+  "--multi-user": false,
+  "--verbose": true,
+  "--log-stdout": false,
+  "--front-end-version": true,
+  "--front-end-root": true,
+  "--user-directory": true,
+  "--models-directory": true,
+  "--enable-compress-response-body": false,
+  "--comfy-api-base": true,
+  "--database-url": true,
+  "--enable-assets": false,
+  "--disable-assets": false,
+  "--enable-asset-hashing": false,
+  "--feature-flag": true,
+  "--list-feature-flags": false
+ },
+ "nodes": {
+  "CFGGuider": {
+   "required": {
+    "model": "MODEL",
+    "positive": "CONDITIONING",
+    "negative": "CONDITIONING",
+    "cfg": "FLOAT"
+   },
+   "optional": {},
+   "outputs": [
+    "GUIDER"
+   ]
+  },
+  "CLIPLoader": {
+   "required": {
+    "clip_name": "COMBO",
+    "type": "COMBO"
+   },
+   "optional": {
+    "device": "COMBO"
+   },
+   "outputs": [
+    "CLIP"
+   ]
+  },
+  "CLIPTextEncode": {
+   "required": {
+    "text": "STRING",
+    "clip": "CLIP"
+   },
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ]
+  },
+  "ConditioningZeroOut": {
+   "required": {
+    "conditioning": "CONDITIONING"
+   },
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ]
+  },
+  "EmptyFlux2LatentImage": {
+   "required": {
+    "width": "INT",
+    "height": "INT",
+    "batch_size": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ]
+  },
+  "EmptyImage": {
+   "required": {
+    "width": "INT",
+    "height": "INT",
+    "batch_size": "INT",
+    "color": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ]
+  },
+  "Flux2Scheduler": {
+   "required": {
+    "steps": "INT",
+    "width": "INT",
+    "height": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "SIGMAS"
+   ]
+  },
+  "GetImageSize": {
+   "required": {
+    "image": "IMAGE"
+   },
+   "optional": {},
+   "outputs": [
+    "INT",
+    "INT",
+    "INT"
+   ]
+  },
+  "ImageCompositeMasked": {
+   "required": {
+    "destination": "IMAGE",
+    "source": "IMAGE",
+    "x": "INT",
+    "y": "INT",
+    "resize_source": "BOOLEAN"
+   },
+   "optional": {
+    "mask": "MASK"
+   },
+   "outputs": [
+    "IMAGE"
+   ]
+  },
+  "ImageFromBatch": {
+   "required": {
+    "image": "IMAGE",
+    "batch_index": "INT",
+    "length": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ]
+  },
+  "ImageScaleToTotalPixels": {
+   "required": {
+    "image": "IMAGE",
+    "upscale_method": "COMBO",
+    "megapixels": "FLOAT",
+    "resolution_steps": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ]
+  },
+  "KSamplerSelect": {
+   "required": {
+    "sampler_name": "COMBO"
+   },
+   "optional": {},
+   "outputs": [
+    "SAMPLER"
+   ]
+  },
+  "LoadImage": {
+   "required": {
+    "image": "COMBO"
+   },
+   "optional": {},
+   "outputs": [
+    "IMAGE",
+    "MASK"
+   ]
+  },
+  "RandomNoise": {
+   "required": {
+    "noise_seed": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "NOISE"
+   ]
+  },
+  "ReferenceLatent": {
+   "required": {
+    "conditioning": "CONDITIONING"
+   },
+   "optional": {
+    "latent": "LATENT"
+   },
+   "outputs": [
+    "CONDITIONING"
+   ]
+  },
+  "SamplerCustomAdvanced": {
+   "required": {
+    "noise": "NOISE",
+    "guider": "GUIDER",
+    "sampler": "SAMPLER",
+    "sigmas": "SIGMAS",
+    "latent_image": "LATENT"
+   },
+   "optional": {},
+   "outputs": [
+    "LATENT",
+    "LATENT"
+   ]
+  },
+  "SaveImage": {
+   "required": {
+    "images": "IMAGE",
+    "filename_prefix": "STRING"
+   },
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ]
+  },
+  "UNETLoader": {
+   "required": {
+    "unet_name": "COMBO",
+    "weight_dtype": "COMBO"
+   },
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ]
+  },
+  "VAEDecode": {
+   "required": {
+    "samples": "LATENT",
+    "vae": "VAE"
+   },
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ]
+  },
+  "VAEEncode": {
+   "required": {
+    "pixels": "IMAGE",
+    "vae": "VAE"
+   },
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ]
+  },
+  "VAELoader": {
+   "required": {
+    "vae_name": "COMBO"
+   },
+   "optional": {},
+   "outputs": [
+    "VAE"
+   ]
+  }
+ }
+}

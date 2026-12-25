@@ -1,0 +1,80 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "local-ai-orchestrator"
+version = "0.1.0"
+description = "Rondo: one graphics card, several local AI models. Your LLM makes room for the others and always comes back."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "nmmiklos" }]
+keywords = ["mcp", "local-llm", "comfyui", "flux", "gpu", "vram", "amd", "rocm", "strata", "opencode"]
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.12,<3"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Private :: Do Not Upload",  # keeps it from ending up on PyPI by accident; GitHub does not mind
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
+dev = ["pytest>=9,<10", "pytest-xdist>=3.8,<4", "ruff>=0.17,<0.18", "mypy>=2.4,<3"]
+
+[project.urls]
+Repository = "https://github.com/nmmiklos/Rondo"
+Issues = "https://github.com/nmmiklos/Rondo/issues"
+Changelog = "https://github.com/nmmiklos/Rondo/blob/main/CHANGELOG.md"
+
+[project.scripts]
+ai-orchestrator = "local_ai_orchestrator.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/local_ai_orchestrator"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/integration"]
+pythonpath = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+faulthandler_timeout = 60
+faulthandler_exit_on_timeout = true  # a test that hangs has failed
+tmp_path_retention_policy = "failed"  # /tmp may be in memory
+tmp_path_retention_count = 1
+filterwarnings = ["error"]
+markers = [
+    "realtime: runs on a normal event loop with real sockets, files or processes instead of virtual time",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "S", "PTH", "TRY", "BLE"]
+ignore = [
+    "TRY003",   # messages belong next to the raise
+    "TRY300",
+    "TRY400",   # a handled failure is logged with its message; a traceback would only be noise
+    "S101",     # asserts state invariants for readers and for mypy, nothing relies on them
+    "S603",     # subprocess calls use argv lists built from validated configuration
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607", "S108", "ASYNC", "BLE001", "PTH", "TRY301"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "examples"]
+plugins = ["pydantic.mypy"]

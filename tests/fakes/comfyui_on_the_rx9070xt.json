@@ -1,0 +1,434 @@
+{
+ "arguments": [
+  "--listen=127.0.0.1",
+  "--port={port}",
+  "--models-directory={root}/models",
+  "--user-directory={root}/home",
+  "--input-directory={staging}",
+  "--output-directory={staging}",
+  "--temp-directory={staging}",
+  "--disable-all-custom-nodes",
+  "--offline",
+  "--disable-auto-launch",
+  "--disable-assets",
+  "--disable-product-tips",
+  "--disable-metadata",
+  "--database-url=sqlite:///:memory:",
+  "--preview-method=none",
+  "--cache-none",
+  "--disable-dynamic-vram",
+  "--disable-cuda-graphs",
+  "--reserve-vram=1.0"
+ ],
+ "needs": {
+  "vram_mib": 11000,
+  "ram_mib": 9000
+ },
+ "workflows": {
+  "image.generate": {
+   "model": {
+    "class_type": "UNETLoader",
+    "inputs": {
+     "unet_name": "flux-2-klein-4b.safetensors",
+     "weight_dtype": "default"
+    }
+   },
+   "text encoder": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+     "clip_name": "qwen_3_4b.safetensors",
+     "type": "flux2",
+     "device": "default"
+    }
+   },
+   "vae": {
+    "class_type": "VAELoader",
+    "inputs": {
+     "vae_name": "flux2-vae.safetensors"
+    }
+   },
+   "prompt": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+     "clip": [
+      "text encoder",
+      0
+     ],
+     "text": "a red sailboat"
+    }
+   },
+   "nothing": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+     "conditioning": [
+      "prompt",
+      0
+     ]
+    }
+   },
+   "canvas": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+     "width": 512,
+     "height": 256,
+     "batch_size": 1
+    }
+   },
+   "noise": {
+    "class_type": "RandomNoise",
+    "inputs": {
+     "noise_seed": 7
+    }
+   },
+   "guider": {
+    "class_type": "CFGGuider",
+    "inputs": {
+     "model": [
+      "model",
+      0
+     ],
+     "positive": [
+      "prompt",
+      0
+     ],
+     "negative": [
+      "nothing",
+      0
+     ],
+     "cfg": 1.0
+    }
+   },
+   "sampler": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+     "sampler_name": "euler"
+    }
+   },
+   "steps": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+     "steps": 4,
+     "width": 512,
+     "height": 256
+    }
+   },
+   "painted": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+     "noise": [
+      "noise",
+      0
+     ],
+     "guider": [
+      "guider",
+      0
+     ],
+     "sampler": [
+      "sampler",
+      0
+     ],
+     "sigmas": [
+      "steps",
+      0
+     ],
+     "latent_image": [
+      "canvas",
+      0
+     ]
+    }
+   },
+   "picture": {
+    "class_type": "VAEDecode",
+    "inputs": {
+     "samples": [
+      "painted",
+      0
+     ],
+     "vae": [
+      "vae",
+      0
+     ]
+    }
+   },
+   "save": {
+    "class_type": "SaveImage",
+    "inputs": {
+     "images": [
+      "picture",
+      0
+     ],
+     "filename_prefix": "image"
+    }
+   }
+  },
+  "image.edit": {
+   "model": {
+    "class_type": "UNETLoader",
+    "inputs": {
+     "unet_name": "flux-2-klein-4b.safetensors",
+     "weight_dtype": "default"
+    }
+   },
+   "text encoder": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+     "clip_name": "qwen_3_4b.safetensors",
+     "type": "flux2",
+     "device": "default"
+    }
+   },
+   "vae": {
+    "class_type": "VAELoader",
+    "inputs": {
+     "vae_name": "flux2-vae.safetensors"
+    }
+   },
+   "prompt": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+     "clip": [
+      "text encoder",
+      0
+     ],
+     "text": "make the sail blue"
+    }
+   },
+   "nothing": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+     "conditioning": [
+      "prompt",
+      0
+     ]
+    }
+   },
+   "file": {
+    "class_type": "LoadImage",
+    "inputs": {
+     "image": "input_image.png"
+    }
+   },
+   "first frame": {
+    "class_type": "ImageFromBatch",
+    "inputs": {
+     "image": [
+      "file",
+      0
+     ],
+     "batch_index": 0,
+     "length": 1
+    }
+   },
+   "size of the file": {
+    "class_type": "GetImageSize",
+    "inputs": {
+     "image": [
+      "first frame",
+      0
+     ]
+    }
+   },
+   "white": {
+    "class_type": "EmptyImage",
+    "inputs": {
+     "width": [
+      "size of the file",
+      0
+     ],
+     "height": [
+      "size of the file",
+      1
+     ],
+     "batch_size": 1,
+     "color": 16777215
+    }
+   },
+   "on white": {
+    "class_type": "ImageCompositeMasked",
+    "inputs": {
+     "destination": [
+      "first frame",
+      0
+     ],
+     "source": [
+      "white",
+      0
+     ],
+     "x": 0,
+     "y": 0,
+     "resize_source": false,
+     "mask": [
+      "file",
+      1
+     ]
+    }
+   },
+   "original": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+     "image": [
+      "on white",
+      0
+     ],
+     "upscale_method": "lanczos",
+     "megapixels": 1.0,
+     "resolution_steps": 16
+    }
+   },
+   "size": {
+    "class_type": "GetImageSize",
+    "inputs": {
+     "image": [
+      "original",
+      0
+     ]
+    }
+   },
+   "seen": {
+    "class_type": "VAEEncode",
+    "inputs": {
+     "pixels": [
+      "original",
+      0
+     ],
+     "vae": [
+      "vae",
+      0
+     ]
+    }
+   },
+   "change": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+     "conditioning": [
+      "prompt",
+      0
+     ],
+     "latent": [
+      "seen",
+      0
+     ]
+    }
+   },
+   "no change": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+     "conditioning": [
+      "nothing",
+      0
+     ],
+     "latent": [
+      "seen",
+      0
+     ]
+    }
+   },
+   "canvas": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+     "width": [
+      "size",
+      0
+     ],
+     "height": [
+      "size",
+      1
+     ],
+     "batch_size": 1
+    }
+   },
+   "noise": {
+    "class_type": "RandomNoise",
+    "inputs": {
+     "noise_seed": 8
+    }
+   },
+   "guider": {
+    "class_type": "CFGGuider",
+    "inputs": {
+     "model": [
+      "model",
+      0
+     ],
+     "positive": [
+      "change",
+      0
+     ],
+     "negative": [
+      "no change",
+      0
+     ],
+     "cfg": 1.0
+    }
+   },
+   "sampler": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+     "sampler_name": "euler"
+    }
+   },
+   "steps": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+     "steps": 5,
+     "width": [
+      "size",
+      0
+     ],
+     "height": [
+      "size",
+      1
+     ]
+    }
+   },
+   "painted": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+     "noise": [
+      "noise",
+      0
+     ],
+     "guider": [
+      "guider",
+      0
+     ],
+     "sampler": [
+      "sampler",
+      0
+     ],
+     "sigmas": [
+      "steps",
+      0
+     ],
+     "latent_image": [
+      "canvas",
+      0
+     ]
+    }
+   },
+   "picture": {
+    "class_type": "VAEDecode",
+    "inputs": {
+     "samples": [
+      "painted",
+      0
+     ],
+     "vae": [
+      "vae",
+      0
+     ]
+    }
+   },
+   "save": {
+    "class_type": "SaveImage",
+    "inputs": {
+     "images": [
+      "picture",
+      0
+     ],
+     "filename_prefix": "image"
+    }
+   }
+  }
+ }
+}

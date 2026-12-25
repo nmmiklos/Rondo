@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Local state, never committed: may contain prompts, paths and artifacts
+/state/
+/artifacts/
+config.local.toml
+/rondo-*.txt
+/rondo-*.png
+*.key
+.env
+
+# Notes about one machine and its owner
+/private/

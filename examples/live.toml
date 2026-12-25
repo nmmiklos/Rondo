@@ -1,0 +1,46 @@
+# The real thing: jobs unload the LLM and load it again. Read docs/strata-integration.md first,
+# and be there for the first job.
+#
+# The only active backend is a mock on purpose. That way the first live test exercises everything that
+# touches the LLM, and nothing that needs a new model: the LLM really leaves the GPU, a test
+# image is made, and the LLM comes back. When that works, take the other backend at the end instead.
+
+mode = "live"
+
+[gpu]
+probe = "amd"                   # "nvidia" asks NVML; "torch" asks the PyTorch of ComfyUI, for every other card
+# python = "~/comfyui/venv/bin/python"  # only with "torch", if ComfyUI is not where its installer puts it
+# pci_address = "0000:03:00.0"  # only needed if there is more than one AMD GPU
+safety_margin_mib = 512         # stays free in addition to what a job needs
+
+[paths]
+# Where jobs may read input files from. Finished artifacts can always be used.
+# input_dirs = ["~/.t3/userdata/attachments"]  # pictures that are attached to a message in T3 Code
+
+[limits]
+min_available_ram_mib = 2048
+
+[timeouts]
+llm_idle_wait_s = 120           # how long to wait for an answer that is being written
+llm_unload_s = 60               # Strata may need up to 47 s; do not go below 50
+llm_load_s = 180
+llm_away_s = 300                # jobs that wait run in one go; none begins after this. 0 = one by one
+job_s = 900
+
+[[services]]
+name = "glimmer"
+kind = "strata"
+base_url = "http://127.0.0.1:8082"
+model = "muse-glimmer-1.5-30b"
+api_key_file = "~/path/to/strata/api.key"  # read when needed, never logged
+expected_vram_mib = 14900                  # what unloading frees; refuses hopeless jobs early
+allow_control = true                       # the second of the two switches, next to mode = "live"
+
+[[backends]]
+name = "mock-image"
+kind = "mock-image"
+
+# Real pictures. scripts/install-comfyui.sh installs what this needs, see docs/backends/comfyui.md.
+# [[backends]]
+# name = "comfyui"
+# kind = "comfyui"

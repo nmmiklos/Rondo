@@ -1,0 +1,48 @@
+# Everything is simulated: GPU, LLM and backends. Without any configuration file you get
+# almost the same. Nothing real is read or changed.
+#
+#   ai-orchestrator --config examples/dry-run.toml daemon
+#   ai-orchestrator --config examples/dry-run.toml submit image.generate prompt="a red fox"
+
+mode = "dry-run"
+
+[[services]]
+name = "mock-llm"
+kind = "mock"
+expected_vram_mib = 15000
+
+[[backends]]
+name = "mock-image"
+kind = "mock-image"
+
+[[backends]]
+name = "mock-speech"
+kind = "mock-speech"
+
+# The same test image from a server process of its own, which is how ComfyUI works.
+[[backends]]
+name = "mock-worker"
+kind = "mock-worker"
+
+# For watching a failure and the recovery from it. Other faults: start_fails, start_fails_once,
+# never_ready, out_of_memory, hang, ignores_cancel, invalid_artifact, stop_fails, leaks_vram.
+#
+#   ai-orchestrator --config examples/dry-run.toml submit image.generate prompt=x --backend broken-image
+[[backends]]
+name = "broken-image"
+kind = "mock-image"
+options = { fault = "crash" }
+
+# The real one. Listed, but never used in a dry run.
+[[backends]]
+name = "comfyui"
+kind = "comfyui"
+
+# Designed, but not implemented yet.
+[[backends]]
+name = "speech"
+kind = "speech"
+
+[[backends]]
+name = "music"
+kind = "music"
