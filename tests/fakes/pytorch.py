@@ -75,18 +75,21 @@ def install(root, **says):
 
 
 def alive(pid):
-    """A process that has ended and waits for its parent to notice is not alive any more."""
+    """A process that has ended is not alive any more, neither while it waits for its parent to notice (Z)
+    nor in the moment after that (X)."""
     try:
-        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in "ZX"
     except OSError:
         return False
 
 
 def gone(*pids, within_s=20.0):
     ends_at = time.monotonic() + within_s
-    while any(alive(pid) for pid in pids) and time.monotonic() < ends_at:
+    while any(alive(pid) for pid in pids):
+        if time.monotonic() > ends_at:
+            return False
         time.sleep(0.01)
-    return not any(alive(pid) for pid in pids)
+    return True
 
 
 if __name__ == "torch":
