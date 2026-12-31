@@ -1,5 +1,6 @@
 import os
 import struct
+import wave
 import zlib
 from functools import reduce
 
@@ -164,6 +165,12 @@ def test_broken_sound(store, job, staging):
     assert "longer than the file" in rejected(store, job, Draft(path, "audio/wav"))
     path.write_bytes(b"RIFF....")
     assert "not a valid" in rejected(store, job, Draft(path, "audio/wav"))
+    with wave.open(str(path), "wb") as audio:
+        audio.setframerate(48_000)
+        audio.setnchannels(2)
+        audio.setsampwidth(2)
+        audio.writeframes(b"\x00\x00" * 48_000 * 2)
+    assert "silent" in rejected(store, job, Draft(path, "audio/wav"))
 
 
 def test_only_regular_files_from_the_staging_directory(store, job, staging, tmp_path):

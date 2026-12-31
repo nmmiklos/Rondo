@@ -45,7 +45,11 @@ _INSTRUCTIONS = (
 )
 # The skills in examples/skills. A model that sees both a skill and the tool it is about was seen
 # to go straight for the tool, so the tool has to send it back.
-_SKILLS = {"image.generate": "image-generation", "image.edit": "image-editing"}
+_SKILLS = {
+    "image.generate": "image-generation",
+    "image.edit": "image-editing",
+    "music.generate": "music-generation",
+}
 
 
 class Adapter:

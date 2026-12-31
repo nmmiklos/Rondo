@@ -103,6 +103,9 @@ class SpeechTranscribe(Params):
 
 class MusicGenerate(Params):
     prompt: Prompt = Field(description="What to create, in several full English sentences.")
+    lyrics: str = Field(
+        "", max_length=4096, description="Section-tagged lyrics. Leave empty for instrumental music."
+    )
     duration_s: float = Field(30, ge=1, le=300)
     seed: Seed = None
 

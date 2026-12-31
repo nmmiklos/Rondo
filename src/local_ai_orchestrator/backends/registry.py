@@ -10,7 +10,8 @@ from pydantic import ValidationError
 from local_ai_orchestrator.backends.base import Availability, Backend, BackendContext, BackendInfo
 from local_ai_orchestrator.backends.comfyui import ComfyUi
 from local_ai_orchestrator.backends.mock import MockImage, MockSpeech, MockWorker
-from local_ai_orchestrator.backends.planned import Music, Speech
+from local_ai_orchestrator.backends.music import Music
+from local_ai_orchestrator.backends.planned import Speech
 from local_ai_orchestrator.capabilities import Capability, explain
 from local_ai_orchestrator.config import BackendConfig
 from local_ai_orchestrator.errors import ErrorCode, OrchestratorError, describe_exception

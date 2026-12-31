@@ -1,4 +1,4 @@
-"""Pictures with ComfyUI and FLUX.2 [klein] 4B: new ones, and changes to one that exists.
+"""Running ComfyUI locally, and the FLUX.2 [klein] 4B image backend.
 
 Every job gets a ComfyUI of its own, which ends with it. That costs a few seconds each time. In
 return nothing of it stays on the card, whatever state it was in.
@@ -84,22 +84,14 @@ MemoryFlag = Annotated[
 ]
 
 
-class ComfyUiOptions(Options):
-    """The defaults are what was tried on the RX 9070 XT. For a smaller card see docs/backends/comfyui.md, and
-    for one of NVIDIA docs/nvidia.md."""
-
+class ComfyOptions(Options):
     directory: Path = Field(default_factory=lambda: paths.default_data_dir() / "comfyui")
     """Where ``scripts/install-comfyui.sh`` has put everything."""
-    diffusion_model: ModelFile = "flux-2-klein-4b.safetensors"
-    text_encoder: ModelFile = "qwen_3_4b.safetensors"
-    vae: ModelFile = "flux2-vae.safetensors"
     memory_flags: tuple[MemoryFlag, ...] = (
         "--disable-dynamic-vram",
         "--disable-cuda-graphs",
         "--reserve-vram=1.0",  # for the desktop
     )
-    vram_mib: int = Field(11_000, ge=1)
-    """Enough for the largest picture. ComfyUI takes up to 14 GB if they are free."""
     ram_mib: int = Field(9_000, ge=0)
 
     @field_validator("directory")
@@ -110,57 +102,48 @@ class ComfyUiOptions(Options):
     @property
     def files(self) -> tuple[str, ...]:
         """What has to be in the directory."""
+        return (_PYTHON, _PROGRAM, "installed.txt")
+
+    def denied(self) -> Path | None:
+        root = self.directory
+        rights = [
+            (root, os.W_OK),
+            (root / _PYTHON, os.X_OK),
+            *((root / part, os.R_OK) for part in self.files),
+        ]
+        return next((path for path, right in rights if not os.access(path, right)), None)
+
+
+class ComfyUiOptions(ComfyOptions):
+    """The defaults are what was tried on the RX 9070 XT. For a smaller card see docs/backends/comfyui.md, and
+    for one of NVIDIA docs/nvidia.md."""
+
+    diffusion_model: ModelFile = "flux-2-klein-4b.safetensors"
+    text_encoder: ModelFile = "qwen_3_4b.safetensors"
+    vae: ModelFile = "flux2-vae.safetensors"
+    vram_mib: int = Field(11_000, ge=1)
+    """Enough for the largest picture. ComfyUI takes up to 14 GB if they are free."""
+
+    @property
+    def files(self) -> tuple[str, ...]:
         return (
-            _PYTHON,
-            _PROGRAM,
-            "installed.txt",  # what the installer writes when the Python packages are complete
+            *super().files,
             f"models/diffusion_models/{self.diffusion_model}",
             f"models/text_encoders/{self.text_encoder}",
             f"models/vae/{self.vae}",
         )
 
 
-class ComfyUi(Backend):
-    kind = "comfyui"
-    capabilities: ClassVar = frozenset({Capability.IMAGE_GENERATE, Capability.IMAGE_EDIT})
-    options_model = ComfyUiOptions
-    summary = "New pictures and changes to existing ones, with ComfyUI and FLUX.2 [klein] 4B."
-    options: ComfyUiOptions
+class ComfyBackend(Backend):
+    """One local server per job. Subclasses supply the workflow and check its outputs."""
+
+    options: ComfyOptions
 
     def __init__(self, name: str, options: Any, context: BackendContext) -> None:
         super().__init__(name, options, context)
         self._process: SupervisedProcess | None = None
         self._port = 0
         self._arguments: list[str] = []
-
-    def availability(self) -> tuple[Availability, str]:
-        root, files = self.options.directory, self.options.files
-        if missing := [part for part in files if not (root / part).is_file()]:
-            script = "scripts/install-comfyui.sh"
-            script += " --nvidia" * isinstance(self.context.gpu, NvidiaGpuProbe)
-            script += " --small" * any(Path(part).name in _SMALL_FILES for part in files)
-            what = f"{missing[0]} is missing in {root}"
-            return Availability.UNAVAILABLE, f"{what}; {script} installs everything"
-        rights = [(root, os.W_OK), (root / _PYTHON, os.X_OK), *((root / part, os.R_OK) for part in files)]
-        if closed := [path for path, right in rights if not os.access(path, right)]:
-            return Availability.UNAVAILABLE, f"this user is not allowed to use {closed[0]}"
-        pytorch = _installed_pytorch(root)
-        if _HAS_PAINTED not in pytorch:
-            what = f"PyTorch {pytorch}" if pytorch else "a PyTorch that installed.txt does not name"
-            guide = "docs/nvidia.md" if "+cu" in pytorch else "docs/backends/comfyui.md"
-            return Availability.UNTRIED, f"nobody has seen it paint with {what} yet, see {guide}"
-        return Availability.AVAILABLE, ""
-
-    def requirements(self, capability: Capability, params: Params) -> Requirements:
-        assert isinstance(params, ImageGenerate | ImageEdit)
-        if params.workflow is not None:
-            raise _unsupported(f"{self.name} has no workflows to choose from", "Leave out workflow.")
-        if isinstance(params, ImageEdit) and params.strength is not None:
-            raise _unsupported(
-                f"{self.name} cannot be told by a number how much to change",
-                "Leave out strength, and say in the prompt what changes and what stays as it is.",
-            )
-        return Requirements(self.options.vram_mib, self.options.ram_mib, with_less=_WITH_LESS)
 
     async def start(self, run: JobRun) -> None:
         root, staging = self.options.directory, run.staging_dir
@@ -201,27 +184,8 @@ class ComfyUi(Backend):
         assert self._process is not None
         return await self._process.exit_description()
 
-    async def execute(self, run: JobRun) -> Result:
-        params = run.params
-        assert isinstance(params, ImageGenerate | ImageEdit)
-        found = run.staging_dir / await self._file_made_by(_workflow(params, self.options))
-        picture = run.staging_dir / "image.png"
-        try:
-            size = await on_disk(partial(_take, found, picture), "the picture could not be read")
-        except OSError as exc:
-            raise failed(self.name, "named a picture that cannot be read", str(exc)) from None
-        if isinstance(params, ImageGenerate):
-            pixels, expect = params.width * params.height, {"width": params.width, "height": params.height}
-        else:
-            pixels, expect = int(_EDITED_MEGAPIXELS * 1024 * 1024), None
-        if size < pixels / _BLANK:
-            raise OrchestratorError(
-                ErrorCode.INVALID_ARTIFACT, f"{self.name} made a picture of a single colour", retryable=True
-            )
-        return Result((Draft(picture, "image/png", expect),))
-
-    async def _file_made_by(self, workflow: Workflow) -> str:
-        """Its name in the staging directory. How long that may take is not decided here."""
+    async def _outputs(self, workflow: Workflow) -> dict[str, Any]:
+        """The job timeout also bounds polling when ComfyUI stops answering."""
         try:
             status, reply = await loopback.call_json(
                 self._port, "POST", "/api/prompt", body={"prompt": workflow}, timeout_s=_ANSWER_S
@@ -242,20 +206,77 @@ class ComfyUi(Backend):
             match history.get(job):
                 case None:
                     continue
-                case {
-                    "status": {"status_str": "success"},
-                    "outputs": {"save": {"images": [{"filename": str(name)}]}},
-                } if _PICTURE.fullmatch(name):
-                    return name
+                case {"status": {"status_str": "success"}, "outputs": dict() as outputs}:
+                    return outputs
                 case {"status": {"messages": [*_, ["execution_error", {**error}]]}}:
                     where = f"{error.get('exception_type')} in {error.get('node_type')}"
                     raise failed(self.name, f"gave up: {where}", str(error.get("exception_message")))
                 case other:
-                    raise failed(self.name, "ended without a picture", str(other))
+                    raise failed(self.name, "did not complete the workflow", str(other))
 
     async def stop(self) -> None:
         if self._process is not None:
             await self._process.stop()
+
+
+class ComfyUi(ComfyBackend):
+    kind = "comfyui"
+    capabilities: ClassVar = frozenset({Capability.IMAGE_GENERATE, Capability.IMAGE_EDIT})
+    options_model = ComfyUiOptions
+    summary = "New pictures and changes to existing ones, with ComfyUI and FLUX.2 [klein] 4B."
+    options: ComfyUiOptions
+
+    def availability(self) -> tuple[Availability, str]:
+        root, files = self.options.directory, self.options.files
+        if missing := [part for part in files if not (root / part).is_file()]:
+            script = "scripts/install-comfyui.sh"
+            script += " --nvidia" * isinstance(self.context.gpu, NvidiaGpuProbe)
+            script += " --small" * any(Path(part).name in _SMALL_FILES for part in files)
+            what = f"{missing[0]} is missing in {root}"
+            return Availability.UNAVAILABLE, f"{what}; {script} installs everything"
+        if closed := self.options.denied():
+            return Availability.UNAVAILABLE, f"this user is not allowed to use {closed}"
+        pytorch = _installed_pytorch(root)
+        if _HAS_PAINTED not in pytorch:
+            what = f"PyTorch {pytorch}" if pytorch else "a PyTorch that installed.txt does not name"
+            guide = "docs/nvidia.md" if "+cu" in pytorch else "docs/backends/comfyui.md"
+            return Availability.UNTRIED, f"nobody has seen it paint with {what} yet, see {guide}"
+        return Availability.AVAILABLE, ""
+
+    def requirements(self, capability: Capability, params: Params) -> Requirements:
+        assert isinstance(params, ImageGenerate | ImageEdit)
+        if params.workflow is not None:
+            raise _unsupported(f"{self.name} has no workflows to choose from", "Leave out workflow.")
+        if isinstance(params, ImageEdit) and params.strength is not None:
+            raise _unsupported(
+                f"{self.name} cannot be told by a number how much to change",
+                "Leave out strength, and say in the prompt what changes and what stays as it is.",
+            )
+        return Requirements(self.options.vram_mib, self.options.ram_mib, with_less=_WITH_LESS)
+
+    async def execute(self, run: JobRun) -> Result:
+        params = run.params
+        assert isinstance(params, ImageGenerate | ImageEdit)
+        outputs = await self._outputs(_workflow(params, self.options))
+        match outputs:
+            case {"save": {"images": [{"filename": str(name)}]}} if _PICTURE.fullmatch(name):
+                found = run.staging_dir / name
+            case _:
+                raise failed(self.name, "ended without a picture", str(outputs))
+        picture = run.staging_dir / "image.png"
+        try:
+            size = await on_disk(partial(_take, found, picture), "the picture could not be read")
+        except OSError as exc:
+            raise failed(self.name, "named a picture that cannot be read", str(exc)) from None
+        if isinstance(params, ImageGenerate):
+            pixels, expect = params.width * params.height, {"width": params.width, "height": params.height}
+        else:
+            pixels, expect = int(_EDITED_MEGAPIXELS * 1024 * 1024), None
+        if size < pixels / _BLANK:
+            raise OrchestratorError(
+                ErrorCode.INVALID_ARTIFACT, f"{self.name} made a picture of a single colour", retryable=True
+            )
+        return Result((Draft(picture, "image/png", expect),))
 
 
 def _installed_pytorch(root: Path) -> str:

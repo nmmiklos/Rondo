@@ -106,7 +106,7 @@ async def test_mistakes_are_answers_and_not_crashes(daemon, connect):
             (
                 "submit_job",
                 {"capability": "music.generate", "params": {"prompt": "x"}, "backend": "music"},
-                "planned",
+                "unavailable",
             ),
             ("submit_job", {"params": {}}, "capability"),
             ("get_job_status", {"job_id": "1; rm -rf /"}, "job_id"),

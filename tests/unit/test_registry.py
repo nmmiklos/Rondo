@@ -45,14 +45,14 @@ def test_discovery_lists_everything_and_marks_what_works(make):
 
 
 def test_planned_backends_cannot_be_used(make):
-    r = BackendRegistry([make("music", "music")])
+    r = BackendRegistry([make("speech", "speech")])
     with fails_with(ErrorCode.CAPABILITY_UNAVAILABLE) as error:
-        r.choose(Capability.MUSIC_GENERATE)
+        r.choose(Capability.SPEECH_SYNTHESIZE)
     assert error.value.details["backends_for_it"][0]["availability"] == "planned"
     with fails_with(ErrorCode.CAPABILITY_UNAVAILABLE):
-        r.choose(Capability.MUSIC_GENERATE, "music")
+        r.choose(Capability.SPEECH_SYNTHESIZE, "speech")
     with fails_with(ErrorCode.CAPABILITY_UNAVAILABLE):
-        r.get("music").requirements(Capability.MUSIC_GENERATE, None)
+        r.get("speech").requirements(Capability.SPEECH_SYNTHESIZE, None)
 
 
 def test_real_backend_comes_before_a_simulated_one(make, monkeypatch):

@@ -5,7 +5,7 @@
 | 1. Core: workflow, GPU lease, recovery, MCP | **done**, in use with the real LLM since 2026-12-25 |
 | 2. Images: ComfyUI with FLUX.2 [klein] 4B | **works** since 2026-12-25: new pictures and changes to existing ones. Below is what would make it faster |
 | 3. Speech: Piper and whisper.cpp on the CPU | researched, interface ready, nothing installed |
-| 4. Music and sound effects | placeholder, needs a decision about the generator |
+| 4. Music and sound effects | implemented with ACE Music V1 Flash, live-tried 2026-12-31 (60 s and 180 s Hungarian songs); still `untried` until a listener confirms the vocals |
 
 Video is not planned.
 
@@ -75,7 +75,11 @@ Open: transcription needs a way to get audio in. Clients can only name files bel
 
 ## Phase 4: music
 
-[docs/backends/music.md](docs/backends/music.md) lists what has to be decided first.
+[docs/backends/music.md](docs/backends/music.md) describes the backend.
+Live trials on 2026-12-31 produced a 54.96 s song in 126.2 s and a 179.72 s
+song in 325.8 s. What is left is a listen: Hungarian vocal quality was not
+judged from the waveform, so the backend stays `untried` until someone hears
+it. See [UPDATE_LOG.md](UPDATE_LOG.md).
 
 ## Later, if there is a need
 

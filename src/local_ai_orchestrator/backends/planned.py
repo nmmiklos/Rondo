@@ -42,10 +42,3 @@ class Speech(PlannedBackend):
     capabilities: ClassVar = frozenset({Capability.SPEECH_SYNTHESIZE, Capability.SPEECH_TRANSCRIBE})
     summary = "Hungarian and English speech on the CPU."
     plan = "docs/backends/speech.md"
-
-
-class Music(PlannedBackend):
-    kind = "music"
-    capabilities: ClassVar = frozenset({Capability.MUSIC_GENERATE})
-    summary = "Original music, ambience and sound effects."
-    plan = "docs/backends/music.md"

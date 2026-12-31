@@ -107,10 +107,14 @@ def _check_wav(file: BinaryIO, size: int) -> dict[str, Any]:
         if not frames or not rate:
             raise _Invalid("it contains no sound")
         found = 0
+        heard = False
         while part := audio.readframes(1 << 16):
             found += len(part)
+            heard = heard or any(part)
         if found != frames * channels * audio.getsampwidth():
             raise _Invalid("it is shorter than its header says")
+        if not heard:
+            raise _Invalid("it is silent")
     return {"duration_s": round(frames / rate, 3), "sample_rate": rate, "channels": channels}
 
 

@@ -49,7 +49,7 @@ async def test_questions_from_the_command_line(daemon):
     assert (status["mode"], status["jobs"]) == ("dry-run", [])
     assert status["services"]["llm"]["loaded"] and status["services"]["llm"]["simulated"]
     backends = json.loads(daemon.cli("backends").stdout)
-    assert {b["name"]: b["availability"] for b in backends["backends"]}["music"] == "planned"
+    assert {b["name"]: b["availability"] for b in backends["backends"]}["music"] == "unavailable"
     assert set(backends["usable_capabilities"]) == {"image.generate", "speech.synthesize"}
     assert json.loads(daemon.cli("resources").stdout)["gpu"]["lease"] is None
     plan = json.loads(daemon.cli("plan", "image.generate", "prompt=x").stdout)
