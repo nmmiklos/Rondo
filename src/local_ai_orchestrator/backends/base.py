@@ -170,7 +170,8 @@ def out_of_memory(name: str, how: str) -> OrchestratorError:
         ErrorCode.BACKEND_OUT_OF_MEMORY,
         f"{name} ran out of memory: {how}",
         details=details,
-        hint="Ask for a smaller image or a shorter clip, or close other programs that use the GPU.",
+        hint="Close other programs that use the GPU. A smaller picture also needs less, but a shorter song "
+        "hardly does.",
     )
 
 

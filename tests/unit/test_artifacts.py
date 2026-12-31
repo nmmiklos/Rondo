@@ -165,12 +165,24 @@ def test_broken_sound(store, job, staging):
     assert "longer than the file" in rejected(store, job, Draft(path, "audio/wav"))
     path.write_bytes(b"RIFF....")
     assert "not a valid" in rejected(store, job, Draft(path, "audio/wav"))
-    with wave.open(str(path), "wb") as audio:
-        audio.setframerate(48_000)
-        audio.setnchannels(2)
-        audio.setsampwidth(2)
-        audio.writeframes(b"\x00\x00" * 48_000 * 2)
+
+
+@pytest.mark.parametrize(("left", "right"), [(0, 0), (1, 1), (-32768, -32768), (5, -5)])
+def test_a_recording_in_which_nothing_can_be_heard(store, job, staging, left, right):
+    """Silence, and what becomes of broken numbers. A single other value makes a recording of it."""
+    path = staging / "a.wav"
+
+    def record(samples):
+        with wave.open(str(path), "wb") as audio:
+            audio.setparams((2, 2, 48_000, 0, "NONE", ""))
+            audio.writeframes(samples)
+
+    samples = struct.pack("<hh", left, right) * 100_000
+    record(samples)
     assert "silent" in rejected(store, job, Draft(path, "audio/wav"))
+    record(samples[:-2] + b"\x07\x00")
+    (artifact,) = store.check(job, (Draft(path, "audio/wav"),))
+    assert artifact.details == {"duration_s": 2.083, "sample_rate": 48_000, "channels": 2}
 
 
 def test_only_regular_files_from_the_staging_directory(store, job, staging, tmp_path):

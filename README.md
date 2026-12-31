@@ -49,7 +49,7 @@ the two changes after 75. Each time it was unloaded and loaded once.
 - **It keeps the conversation going.** Jobs that are waiting run in one go. A message that you send meanwhile only waits
   for the picture that is being painted and goes before the next one ([how](docs/strata-integration.md#the-load-gate)).
 - **It speaks MCP** and has a command line. Three [skills](examples/skills) teach the assistant to write good prompts for
-  new pictures, for changes, and for new songs.
+  new pictures, for changes, and for new songs. Before a song it lets you choose from a list what it should be like.
 - **It keeps to itself.** No root, nothing that can be reached from the network, no telemetry, no uploads. The LLM server
   is asked to unload its model, but never stopped, and only processes that Rondo has started itself are ended.
 - **It can be tried without any hardware.** GPU, LLM and backends can all be simulated.
@@ -62,7 +62,7 @@ the two changes after 75. Each time it was unloaded and loaded once.
 | Graphics card | AMD, because that is what it was tried on. The installer for the image model is made for the RX 9070 series with 16 GB; [less memory](docs/backends/comfyui.md#smaller-cards) has only been simulated on it. NVIDIA is [written, but not started on a card yet](docs/nvidia.md) |
 | LLM server | [Strata](https://github.com/Niko1221/Strata). Another one can be added as [a class](src/local_ai_orchestrator/services/base.py) if it unloads and loads its model on request |
 | Client | anything that speaks MCP. Tried with OpenCode 2.6 and T3 Code 0.1 |
-| What it can run | pictures with [ComfyUI and FLUX.2 \[klein\] 4B](docs/backends/comfyui.md), and music with [ACE Music V1 Flash](docs/backends/music.md) (implemented, first real trial pending). Speech is [planned](ROADMAP.md). [One Python class](docs/adding-a-backend.md) adds another program |
+| What it can run | pictures with [ComfyUI and FLUX.2 \[klein\] 4B](docs/backends/comfyui.md), and [music](docs/backends/music.md) with [ACE Music](https://acemusic.ai) V1 Flash. Two songs have come out of that so far, and nobody has judged the singing yet. Speech is [planned](ROADMAP.md). [One Python class](docs/adding-a-backend.md) adds another program |
 
 **It is young.** It has been in use on one computer since December 2026. What was measured there, what was only read and
 what is assumed is told apart in the documentation.

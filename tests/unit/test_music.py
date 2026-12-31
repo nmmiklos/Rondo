@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -15,6 +16,7 @@ from local_ai_orchestrator.backends.base import Availability, BackendContext, Jo
 from local_ai_orchestrator.backends.music import Music, MusicOptions, _flac_name, _music_workflow
 from local_ai_orchestrator.backends.registry import create
 from local_ai_orchestrator.capabilities import Capability, MusicGenerate, parse_params
+from local_ai_orchestrator.cli import _parser
 from local_ai_orchestrator.config import BackendConfig
 from local_ai_orchestrator.errors import ErrorCode, OrchestratorError
 from local_ai_orchestrator.models import Job
@@ -53,6 +55,13 @@ def test_music_uses_only_the_checkpoint_and_never_promises_a_real_trial(backend,
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert backend.availability()[0] is Availability.UNAVAILABLE
     assert "ffmpeg" in backend.availability()[1]
+
+
+def test_the_licence_of_the_model_is_kept():
+    """A program that uses it has to name it in its help, in its documentation and in its README."""
+    assert "ACE Music, https://acemusic.ai" in " ".join(_parser().format_help().split())
+    for page in ("README.md", "docs/backends/music.md"):
+        assert "[ACE Music](https://acemusic.ai)" in (Path(__file__).parents[2] / page).read_text()
 
 
 def test_lyrics_and_duration():
@@ -117,6 +126,7 @@ def test_workflow():
         "tile_size": 32,
         "overlap": 16,
     }
+    assert inputs["decode"]["overlap"] < inputs["decode"]["tile_size"], "or ComfyUI steps on by zero"
     assert inputs["save"] == {
         "audio": ["decode", 0],
         "filename_prefix": "music",
@@ -198,7 +208,7 @@ async def test_convert_a_short_recording_and_validate_the_wav(backend, run, monk
     source = run.staging_dir / file["filename"]
     subprocess.run(
         [ffmpeg, "-v", "error", "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", "-", str(source)],
-        input=b"\x01\x00" * 1600,
+        input=b"\x00\x10\x00\xf0" * 800,
         check=True,
         timeout=10,
     )

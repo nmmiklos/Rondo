@@ -88,7 +88,11 @@ def _seconds(text: str) -> float:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ai-orchestrator", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="ai-orchestrator",
+        description=__doc__,
+        epilog="Songs are made with ACE Music, https://acemusic.ai",  # the licence of the model asks for this
+    )
     parser.add_argument(
         "--config",
         type=Path,

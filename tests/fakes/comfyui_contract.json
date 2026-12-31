@@ -121,6 +121,35 @@
   "--list-feature-flags": false
  },
  "nodes": {
+  "AceMusicFlashGenerateABC": {
+   "required": {
+    "clip": "CLIP",
+    "caption": "STRING",
+    "lyrics": "STRING",
+    "duration": "FLOAT",
+    "seed": "INT",
+    "max_abc_tokens": "INT"
+   },
+   "optional": {
+    "plan_mode": "COMBO",
+    "abc_temperature": "FLOAT",
+    "abc_top_k": "INT",
+    "abc_top_p": "FLOAT",
+    "abc_repetition_penalty": "FLOAT",
+    "abc_penalty_window": "INT",
+    "loop_depth": "INT",
+    "plan_mode.plan_temperature": "FLOAT",
+    "plan_mode.plan_top_k": "INT",
+    "plan_mode.plan_top_p": "FLOAT",
+    "plan_mode.plan_repetition_penalty": "FLOAT",
+    "plan_mode.plan_penalty_window": "INT",
+    "plan_mode.plan": "STRING"
+   },
+   "outputs": [
+    "STRING",
+    "STRING"
+   ]
+  },
   "CFGGuider": {
    "required": {
     "model": "MODEL",
@@ -155,6 +184,17 @@
     "CONDITIONING"
    ]
   },
+  "CheckpointLoaderSimple": {
+   "required": {
+    "ckpt_name": "COMBO"
+   },
+   "optional": {},
+   "outputs": [
+    "MODEL",
+    "CLIP",
+    "VAE"
+   ]
+  },
   "ConditioningZeroOut": {
    "required": {
     "conditioning": "CONDITIONING"
@@ -162,6 +202,16 @@
    "optional": {},
    "outputs": [
     "CONDITIONING"
+   ]
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+   "required": {
+    "seconds": "FLOAT",
+    "batch_size": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "LATENT"
    ]
   },
   "EmptyFlux2LatentImage": {
@@ -247,6 +297,24 @@
     "IMAGE"
    ]
   },
+  "KSampler": {
+   "required": {
+    "model": "MODEL",
+    "seed": "INT",
+    "steps": "INT",
+    "cfg": "FLOAT",
+    "sampler_name": "COMBO",
+    "scheduler": "COMBO",
+    "positive": "CONDITIONING",
+    "negative": "CONDITIONING",
+    "latent_image": "LATENT",
+    "denoise": "FLOAT"
+   },
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ]
+  },
   "KSamplerSelect": {
    "required": {
     "sampler_name": "COMBO"
@@ -300,6 +368,19 @@
     "LATENT"
    ]
   },
+  "SaveAudioAdvanced": {
+   "required": {
+    "audio": "AUDIO",
+    "filename_prefix": "STRING",
+    "format": "COMBO"
+   },
+   "optional": {
+    "format.quality": "COMBO"
+   },
+   "outputs": [
+    "AUDIO"
+   ]
+  },
   "SaveImage": {
    "required": {
     "images": "IMAGE",
@@ -308,6 +389,41 @@
    "optional": {},
    "outputs": [
     "IMAGE"
+   ]
+  },
+  "TextEncodeAceMusicFlash": {
+   "required": {
+    "clip": "CLIP",
+    "caption": "STRING",
+    "lyrics": "STRING",
+    "duration": "FLOAT",
+    "seed": "INT",
+    "use_abc": "BOOLEAN"
+   },
+   "optional": {
+    "plan_mode": "COMBO",
+    "abc": "STRING",
+    "music_temperature": "FLOAT",
+    "music_top_k": "INT",
+    "music_top_p": "FLOAT",
+    "music_repetition_penalty": "FLOAT",
+    "music_penalty_window": "INT",
+    "abc_temperature": "FLOAT",
+    "abc_top_k": "INT",
+    "abc_top_p": "FLOAT",
+    "abc_repetition_penalty": "FLOAT",
+    "abc_penalty_window": "INT",
+    "loop_depth": "INT",
+    "plan_mode.plan_temperature": "FLOAT",
+    "plan_mode.plan_top_k": "INT",
+    "plan_mode.plan_top_p": "FLOAT",
+    "plan_mode.plan_repetition_penalty": "FLOAT",
+    "plan_mode.plan_penalty_window": "INT",
+    "plan_mode.plan": "STRING"
+   },
+   "outputs": [
+    "CONDITIONING",
+    "FLOAT"
    ]
   },
   "UNETLoader": {
@@ -328,6 +444,18 @@
    "optional": {},
    "outputs": [
     "IMAGE"
+   ]
+  },
+  "VAEDecodeAudioTiled": {
+   "required": {
+    "samples": "LATENT",
+    "vae": "VAE",
+    "tile_size": "INT",
+    "overlap": "INT"
+   },
+   "optional": {},
+   "outputs": [
+    "AUDIO"
    ]
   },
   "VAEEncode": {

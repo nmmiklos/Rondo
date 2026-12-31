@@ -1,5 +1,38 @@
 # Update log
 
+## 2026-12-31 — Music: the user chooses first, and corrections
+
+### What changed
+
+- **The skill asks first.** Before anything goes to the music generator, the
+  assistant lets the user choose genre, voice, instruments, mood, length and
+  topic from a list, with OpenCode's tool `question`. It leaves out what the user
+  has already said. Not tried in a conversation yet.
+- **The check for silence found too little.** It refused a recording of zeros,
+  but not one in which every sample has the same other value, which is what
+  broken numbers become. That cannot be heard either and is refused now.
+- **Whole jobs are tested**, with stand-ins for ComfyUI and ffmpeg that are real
+  processes: a good song, five ways to fail, and a job that is cancelled, runs
+  out of time or loses its orchestrator, while the song is made and while it is
+  converted. No process is left each time, and the LLM comes back. No real song
+  was cancelled.
+- The stand-in for ComfyUI holds itself to what the installed 0.50.0 says about
+  its music nodes (`tests/compat/comfyui/record.py`).
+- After running out of memory, the hint no longer recommends a shorter song. The
+  length has hardly any part in it.
+- `ai-orchestrator --help` and the README name ACE Music with its address, as the
+  licence of the model asks.
+
+### What was wrong in the documents
+
+- 13,500 MiB was called measured. It is a reserve, and the peak of a song has
+  not been measured.
+- Commercial use was said to need a separate licence. It is permitted, with
+  [limits](docs/backends/music.md#licence).
+- The README still said that the first real trial was pending.
+- The [research about the model](docs/backends/music-ace-music-flash.md)
+  recommended decoder settings that had run out of memory in the trials.
+
 ## 2026-12-31 — Music: ACE Music V1 Flash
 
 Music generation is implemented and live-tried on the RX 9070 XT, but the backend
@@ -18,7 +51,7 @@ still reports `untried` until a listener confirms the vocals by ear.
 - `MusicGenerate` gained `lyrics`. Prompt + lyrics are capped together at
   4,075 characters (the model truncates at 4,096 with a header); `duration_s`
   is 1–300 s, default 30.
-- Default budget after live trials: 13,500 MiB VRAM, 10,000 MiB RAM.
+- Default budget: 13,500 MiB VRAM, 10,000 MiB RAM, as a reserve.
   Recommended `job_timeout_s = 1800` (a 180 s song took 325.8 s).
 - WAV validation now also rejects silent recordings.
 - A `music-generation` skill (`examples/skills/music-generation/SKILL.md`,
@@ -49,7 +82,7 @@ judged from the waveform; it still needs a listen.
 ### Not done
 
 - Availability stays `UNTRIED` until someone listens to the Hungarian vocals.
-- Commercial use of the Flash weights needs a separate written license
-  (Community License Agreement; the repo LICENSE is Apache 2.0).
+- The weights have a licence of their own, the Community License Agreement. What
+  it permits is in [music.md](docs/backends/music.md#licence).
 - Fallback investigated separately if needed: official `acemusic` 0.4.4
   with vLLM, INT4 LM, 2 GiB KV cache, 0.5 GPU utilization.

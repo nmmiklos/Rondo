@@ -178,10 +178,10 @@ def _music_workflow(params: MusicGenerate, options: MusicOptions) -> Workflow:
         latent_image=latent,
         denoise=1.0,
     )
-    # Untiled VAEDecodeAudio tried to allocate 12.25 GiB on the RX 9070 XT, and
-    # tile_size=64 still tried 6.12 GiB with only 2.96 GiB free (2026-12-31
-    # trials). tile_size=32 quarters the spectral activation peak.
-    # overlap must be below tile_size, else the tiling step is zero.
+    # Without tiles this wanted 12.25 GiB at once on the RX 9070 XT, with tiles of 64 it was 6.12 GiB, and
+    # both ran out of memory. That is 49 times what goes into the decoder's last layer, a 7x7 convolution,
+    # so it depends on the tile and not on the length of the song. ComfyUI takes no tiles below 32, and the
+    # overlap has to be smaller than the tile, or the step from one to the next is zero.
     audio = flow.add(
         "decode", "VAEDecodeAudioTiled", samples=samples, vae=["model", 2], tile_size=32, overlap=16
     )

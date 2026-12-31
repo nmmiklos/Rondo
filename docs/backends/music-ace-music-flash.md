@@ -1,14 +1,14 @@
 # Music with ComfyUI and ACE Music v1 Flash
 
-> **Status: researched, not yet tried on the GPU.** All node schemas, DynamicCombo serialization,
-> history output shapes, VAE chunking, tokenizer behavior, checkpoint structure, and FLAC→WAV
-> conversion were verified locally against ComfyUI `v0.50.0` source code and the installed
-> checkpoint without running a GPU job. Live GPU runtime, peak VRAM, and Hungarian vocal quality
-> remain **UNVERIFIED** until the first trial run.
+> **Status: the research from before the first trial, corrected afterwards.** How the backend works
+> now and what the two songs of 2026-12-31 have shown is in [music.md](music.md). All node schemas,
+> DynamicCombo serialization, history output shapes, VAE chunking, tokenizer behavior, checkpoint
+> structure, and FLAC→WAV conversion were verified locally against ComfyUI `v0.50.0` source code and
+> the installed checkpoint without running a GPU job. Peak VRAM and Hungarian vocal quality are still
+> **UNVERIFIED**.
 
-This document specifies how to integrate **ACE Music v1 Flash** into the Rondo local AI
-orchestrator (`/home/nmmiklos/.t3/projects/orchestrator-setup`) as a ComfyUI-backed `music.generate`
-backend following the per-job process pattern in
+This document specifies how to integrate **ACE Music v1 Flash** into Rondo as a ComfyUI-backed
+`music.generate` backend following the per-job process pattern in
 [`src/local_ai_orchestrator/backends/comfyui.py`](../../src/local_ai_orchestrator/backends/comfyui.py).
 
 ---
@@ -20,23 +20,22 @@ backend following the per-job process pattern in
 - **ComfyUI install:** `~/.local/share/local-ai-orchestrator/comfyui` (`v0.50.0`,
   `torch==2.15.0+rocm10.2.0`, `torchaudio==2.11.1+rocm10.2.0`, `av==19.1.0`,
   `comfy-kitchen==0.2.45`, `comfy-aimdo==0.6.2`, `transformers==5.27.1`, `tokenizers==0.23.3`,
-  `PyYAML==6.0.5` — verified in
-  `installed.txt` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/installed.txt`).
+  `PyYAML==6.0.5` — verified in `installed.txt`).
 - **Hardware baseline (from [`docs/hardware-notes.md`](../../docs/hardware-notes.md)):**
   Radeon RX 9070 XT (`gfx1201`, 16,304 MiB VRAM; ~16,055 MiB free after Strata LLM unload,
   ~250 MiB desktop), Core i7-11700K, 32 GB system RAM, CachyOS, ROCm 10.2.
 - **Native HIP kernels for `gfx1201`:** `comfy-kitchen==0.2.45` ships a compiled HIP extension
   (`backends/hip/_C.abi3.so`) with `gfx1201` listed under `"wmma_gfx12"` in
-  `architectures.json` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/venv/lib/python3.13/site-packages/comfy_kitchen/backends/hip/architectures.json`)
+  `architectures.json`
   and exports `int8_linear`, `dequantize_int8_convrot_weight_dtype`, `gated_delta_decode_deferred`,
   and `sage_int8_attend`
-  (`comfy_kitchen/backends/hip/__init__.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/venv/lib/python3.13/site-packages/comfy_kitchen/backends/hip/__init__.py`).
+  (`comfy_kitchen/backends/hip/__init__.py`).
 - **Checkpoint on disk:**
-  `ace_music_v1_flash_int8_convrot.safetensors` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/models/checkpoints/ace_music_v1_flash_int8_convrot.safetensors`)
+  `ace_music_v1_flash_int8_convrot.safetensors`
   (`6,916,029,163` bytes / `6,595.64 MiB`), from
   [Hugging Face: Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash).
-  - Official template SHA-256: `488199ccb20e60b094a89b4f0a1e3a1d490a474e82eafe81ccb7c8baaa7fa71f`
-    (from `/tmp/opencode/audio_ace_music_flash.json`; on-disk hash check deferred to trial checklist).
+  - SHA-256 in the official template: `488199ccb20e60b094a89b4f0a1e3a1d490a474e82eafe81ccb7c8baaa7fa71f`.
+    The file on disk has the same one (checked on 2026-12-31).
   - All 600 `.comfy_quant` linear layers use
     `{"format": "int8_tensorwise", "convrot": true, "convrot_groupsize": 256}`.
   - Component tensor sizes read directly from the safetensors header:
@@ -55,18 +54,17 @@ backend following the per-job process pattern in
 
 - **Official workflow template:**
   [`audio_ace_music_flash.json`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_ace_music_flash.json)
-  (local copy inspected at `/tmp/opencode/audio_ace_music_flash.json` (`file:///tmp/opencode/audio_ace_music_flash.json`).
 - **Authoritative local ComfyUI source files:**
-  - ACE nodes: `comfy_extras/nodes_ace.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_extras/nodes_ace.py`)
-  - Audio decode/save nodes: `comfy_extras/nodes_audio.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_extras/nodes_audio.py`)
-  - LM / text encoder / tokenizer: `comfy/text_encoders/ace_music_flash.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/text_encoders/ace_music_flash.py`) and `comfy/text_encoders/qwen35.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/text_encoders/qwen35.py`)
-  - DiT & spectral VAE decoder: `comfy/ldm/ace/music_flash.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/ldm/ace/music_flash.py`), `comfy/ldm/ace/music_flash_decoder.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/ldm/ace/music_flash_decoder.py`), `comfy/sd.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/sd.pyL583`)
-  - V3 `DynamicCombo` expansion & nesting: `comfy_api/latest/_io.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_api/latest/_io.pyL1290`) and `comfy_api/latest/_io.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_api/latest/_io.pyL2145`)
-  - Validation, execution, and `/api/history`: `execution.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/execution.pyL310`), `comfy_api/latest/_ui.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_api/latest/_ui.pyL62`), `comfy_api/latest/_ui.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_api/latest/_ui.pyL385`), `server.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/server.pyL1166`)
+  - ACE nodes: `comfy_extras/nodes_ace.py`
+  - Audio decode/save nodes: `comfy_extras/nodes_audio.py`
+  - LM / text encoder / tokenizer: `comfy/text_encoders/ace_music_flash.py` and `comfy/text_encoders/qwen35.py`
+  - DiT & spectral VAE decoder: `comfy/ldm/ace/music_flash.py`, `comfy/ldm/ace/music_flash_decoder.py`, `comfy/sd.py`
+  - V3 `DynamicCombo` expansion & nesting: `comfy_api/latest/_io.py`
+  - Validation, execution, and `/api/history`: `execution.py`, `comfy_api/latest/_ui.py`, `server.py`
 - **Rondo integration points:**
   - Existing ComfyUI backend pattern: [`src/local_ai_orchestrator/backends/comfyui.py`](../../src/local_ai_orchestrator/backends/comfyui.py)
-  - Planned music stub: [`src/local_ai_orchestrator/backends/planned.py`](../../src/local_ai_orchestrator/backends/planned.py) (`kind = "music"`, `Capability.MUSIC_GENERATE`)
-  - Parameters: [`src/local_ai_orchestrator/capabilities.py`](../../src/local_ai_orchestrator/capabilities.py) (`MusicGenerate`: `prompt`, `duration_s` 1..300 default 30, `seed`)
+  - The backend itself: [`src/local_ai_orchestrator/backends/music.py`](../../src/local_ai_orchestrator/backends/music.py) (`kind = "music"`, `Capability.MUSIC_GENERATE`)
+  - Parameters: [`src/local_ai_orchestrator/capabilities.py`](../../src/local_ai_orchestrator/capabilities.py) (`MusicGenerate`: `prompt`, `lyrics`, `duration_s` 1..300 default 30, `seed`)
   - Artifact validation: [`src/local_ai_orchestrator/artifacts.py`](../../src/local_ai_orchestrator/artifacts.py) accepts only `image/png` and `audio/wav` (via Python's stdlib `wave` module, uncompressed integer PCM only).
   - Default limits/timeouts: [`src/local_ai_orchestrator/config.py`](../../src/local_ai_orchestrator/config.py) (`max_artifact_mib = 512`, `timeouts.job_s = 900`, `timeouts.backend_start_s = 180`, `gpu.safety_margin_mib = 512`).
 - **Audio tools on host:** `/usr/bin/ffmpeg` (`n9.1`, with `flac` decoder and `pcm_s16le`/`pcm_s24le` encoders), `/usr/bin/ffprobe`, and `/usr/bin/flac` are installed. `sox` is not installed.
@@ -81,8 +79,8 @@ ComfyUI V3 nodes using `IO.DynamicCombo.Input` (`plan_mode` on `AceMusicFlashGen
 `TextEncodeAceMusicFlash`; `format` on `SaveAudioAdvanced`) **MUST be serialized as flat keys with
 dot-separated sub-keys in `/api/prompt` JSON — NOT as nested dicts.**
 
-Tracing `comfy_api/latest/_io.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_api/latest/_io.pyL1288`)
-and `execution.py` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/execution.pyL298`):
+Tracing `comfy_api/latest/_io.py`
+and `execution.py`:
 
 1. `DynamicCombo._expand_schema_for_dynamic` checks `key = live_inputs[finalized_id]` against each
    `option["key"]` string (e.g. `"generate"`, `"use supplied plan"`, `"flac"`).
@@ -122,17 +120,19 @@ Validated against ComfyUI's `execution.validate_prompt()` on CPU:
   official template (`steps: 15`, `cfg: 1.0`, `sampler_name: "ab3"`, `scheduler: "simple"`,
   `denoise: 1.0`).
 - **Avoid `SampleAceMusicFlash`**: it is marked `is_deprecated=True` in
-  `nodes_ace.py:239` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_extras/nodes_ace.py`),
+  `nodes_ace.py:239`,
   hardcodes `batch_size=1` and `scheduler="simple"`, and is not used by the official template.
 - With `cfg: 1.0`, ComfyUI's `sampling_function`
-  (`comfy/samplers.py:621` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/samplers.py`)
+  (`comfy/samplers.py:621`)
   skips evaluating `uncond` (`uncond_ = None`), so `ConditioningZeroOut` satisfies `KSampler`'s
   required `negative` input at zero extra DiT compute cost.
 
 ### Complete `/api/prompt` example JSON
 
 The payload below was verified with ComfyUI v0.50.0 `execution.validate_prompt()` (`valid=True`,
-`good_outputs=['save']`, `node_errors={}`). Node names follow Rondo's `Workflow` helper style from
+`good_outputs=['save']`, `node_errors={}`), at that time with `VAEDecodeAudio` as the decoder. That ran
+out of memory in the first trial, so the tiled node stands here now, with the values that work
+([why](#vaedecodeaudio-vs-vaedecodeaudiotiled)). Node names follow Rondo's `Workflow` helper style from
 `backends/comfyui.py` (UI-only `Primitive*`, `SeedNode`, and `MarkdownNote` nodes from the graph
 template are inlined).
 
@@ -222,10 +222,12 @@ template are inlined).
       }
     },
     "decode": {
-      "class_type": "VAEDecodeAudio",
+      "class_type": "VAEDecodeAudioTiled",
       "inputs": {
         "samples": ["sample", 0],
-        "vae": ["ckpt", 2]
+        "vae": ["ckpt", 2],
+        "tile_size": 32,
+        "overlap": 16
       }
     },
     "save": {
@@ -244,7 +246,7 @@ template are inlined).
 
 - **Omitting optional sampling defaults:** All `plan_mode.plan_*`, `abc_*`, `music_*`, and
   `loop_depth` keys are optional and fall back to `SAMPLING_DEFAULTS` in
-  `ace_music_flash.py:37-41` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/text_encoders/ace_music_flash.pyL41`)
+  `ace_music_flash.py:37-41`
   and `loop_depth=2`. Passing them explicitly keeps the API request pinned against upstream
   default changes.
 - **No-ABC fast mode:** To skip score generation (e.g. for ambient/SFX or if timeouts are tight),
@@ -329,28 +331,12 @@ Key differences from `SaveImage` in `backends/comfyui.py`:
 | `prompt` | `Prompt` (`str`, 1..4000 chars, stripped) | `abc.caption` and `encode.caption` | Musical description (genre, BPM, meter, key, instruments, vocal timbre/language, arrangement, mix). Must not be empty. |
 | `duration_s` | `float` (`1..300`, default `30`) | `abc.duration` and `encode.duration` | **Maximum duration ceiling** in seconds (model supports `0.08..600`). `encode` emits actual length on output slot 1 (`seconds = len(audio_codes) / 25`), wired into `EmptyAceMusicFlashLatentAudio.seconds`. Song may finish earlier. |
 | `seed` | `int \| None` (`0..2**32 - 1`; settled by `parse_params`) | `abc.seed`, `encode.seed`, `sample.seed` | Matches template `SeedNode` wiring. Internally `encode` uses `seed` for plan/ABC and `seed + 1` for music tokens (`ace_music_flash.py:317`). |
-| *(missing today)* | — | `abc.lyrics` and `encode.lyrics` | Pass `""` until `lyrics` is added; `tokenize_with_weights` turns empty or tag-only lyrics into `"[Instrumental]"` and sets DiT language to `"zxx"`. |
+| `lyrics` | `str` (up to 4,096 chars, default empty) | `abc.lyrics` and `encode.lyrics` | `tokenize_with_weights` turns empty or tag-only lyrics into `"[Instrumental]"` and sets DiT language to `"zxx"`. |
 
-### Proposed minimal interface addition (`lyrics`)
+### The `lyrics` field and its limits
 
-Specification only (do not implement yet):
-
-1. In `src/local_ai_orchestrator/capabilities.py`, add one optional field to `MusicGenerate`:
-   ```python
-   class MusicGenerate(Params):
-       prompt: Prompt = Field(
-           description="Musical style, genre, tempo, key, instruments, vocal style/language, and production."
-       )
-       lyrics: str | None = Field(
-           None,
-           max_length=4000,
-           description="Optional song lyrics with section tags like [Verse] and [Chorus] on their own lines. Leave out or empty for instrumental.",
-       )
-       duration_s: float = Field(30, ge=1, le=300)
-       seed: Seed = None
-   ```
-   Keep `duration_s` capped at `le=300` for now (fits the 60–180 s target, keeps WAV ≤ 55 MiB, and
-   keeps single-job latency within `job_timeout_s = 1800`).
+1. `lyrics` was proposed here and is part of `MusicGenerate` now. `duration_s` stays capped at 300 (fits
+   the 60–180 s target, keeps WAV ≤ 55 MiB).
 2. **4,096-character prompt budget (verified in `ace_music_flash.py:65`):**
    ComfyUI constructs:
    ```python
@@ -407,8 +393,8 @@ Specification only (do not implement yet):
 
 ### Reported externally / UNVERIFIED
 
-- **Official 30-language list:** Secondary web sources report Hungarian (`hu`) is one of the 30
-  supported languages of ACE Music v1 Flash. Not verified against a local model card file.
+- **Official 30-language list:** Hungarian (`hu`) is one of the 30 languages on the
+  [model card](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash) (read on 2026-12-31).
 - **Hungarian singing quality (UNVERIFIED):** Pronunciation accuracy, Hungarian first-syllable
   stress, long vs. short vowels (`ö/ő`, `ü/ű`, `a/á`, `e/é`), and whether `"plan_mode": "generate"`
   reliably outputs `language: hu` must be verified in the live trial.
@@ -419,14 +405,14 @@ Specification only (do not implement yet):
 
 ### `VAEDecodeAudio` vs `VAEDecodeAudioTiled`
 
-Verified directly from `music_flash_decoder.py:77-90` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/ldm/ace/music_flash_decoder.pyL90`),
-`comfy/sd.py:571-583, 1336-1580` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy/sd.pyL583`),
-and `nodes_audio.py:100-185` (`file:///home/nmmiklos/.local/share/local-ai-orchestrator/comfyui/app/comfy_extras/nodes_audio.pyL185`):
+Verified directly from `music_flash_decoder.py:77-90`,
+`comfy/sd.py:571-583, 1336-1580`,
+and `nodes_audio.py:100-185`:
 
 - **`AceMusicFlashDecoder.decode(z)` already chunks internally** in fixed **128-frame (5.12 s)**
   windows with stride 96 frames (3.84 s), keeping only the interior non-edge samples (overlap-discard
   with 16-frame margins, no linear waveform crossfading).
-- `comfy/sd.py:579` caps `memory_used_decode` at `min(128, shape[-1]) * 4 * 2048 * 512 * dtype_size`
+- ComfyUI's own estimate, `memory_used_decode` in `comfy/sd.py:579`, is capped at `min(128, shape[-1]) * 4 * 2048 * 512 * dtype_size`
   = **1.0 GiB (FP16) / 2.0 GiB (FP32)** independent of song duration. Only the output waveform grows
   linearly with duration (~0.73 MiB/s stereo FP32 → ~132 MiB peak during `torch.cat` for a 180 s
   song).
@@ -441,9 +427,20 @@ and `nodes_audio.py:100-185` (`file:///home/nmmiklos/.local/share/local-ai-orche
     (64-frame chunks instead of 128; estimated `memory_used_decode` drops to 0.5 GiB FP16 / 1.0 GiB
     FP32), at the cost of outer time-domain linear crossfading across 32 latent frames (1.28 s)
     every 1.28 s.
-- **Recommendation for 60–180 s trials on RX 9070 XT 16 GB:** Use **`VAEDecodeAudio`** first
-  (matches official template, O(1) chunk memory, cleaner seams). Switch to
-  **`VAEDecodeAudioTiled(tile_size=64, overlap=32)`** only if the VAE step OOMs during the trial.
+- **What the trials have shown (RX 9070 XT 16 GB, 2026-12-31):**
+
+  | Decoder | Result |
+  | --- | --- |
+  | `VAEDecodeAudio` | out of memory, asked for 12.25 GiB at once |
+  | `VAEDecodeAudioTiled`, 64/32 | out of memory, asked for 6.12 GiB at once |
+  | `VAEDecodeAudioTiled`, 32/32 | `range() arg 3 must not be zero`: the overlap has to be smaller than the tile |
+  | `VAEDecodeAudioTiled`, 32/16 | works, and is what the backend uses |
+
+  The estimate above misses the peak by far. What goes into the last layer, a 7×7 convolution, is
+  128 channels × 512 time steps × 2,048 bins at 2 bytes, which is 0.25 GiB for a chunk of 128 frames.
+  49 times that is exactly the 12.25 GiB, and half of it for 64 frames the 6.12 GiB. So the peak of this
+  step depends on the tile and not on the length of the song. By the same calculation tiles of 32 need
+  3.06 GiB. That was not measured.
 
 ### Runtime risks and stage dominance on RX 9070 XT (16 GB)
 
@@ -493,32 +490,30 @@ Start with the exact flags already proven on this machine in
   step if eager LLM decode is too slow; watch for `#16878` (hangs) and `#16222` (corrupted audio)
   on `gfx1201`.
 
-### Timeout estimates and VRAM/RAM budgets (**UNVERIFIED** starting values)
+### Time and VRAM/RAM budgets
 
 The template MarkdownNote states *"Cost ≈ 15 s of compute per 31 s of audio"* (~0.5× real-time,
-origin GPU unspecified). Accounting for checkpoint load (~5–15 s) and potential eager-decode
-slowdown on ROCm without HIP graphs (roughly 15–80 tok/s estimated, **UNVERIFIED**):
+origin GPU unspecified). Here the whole job took 2.3 and 1.8 times as long as the song it made:
 
-| Target duration | Est. total LLM tokens (`plan`+`abc`+`music`) | Rough wall-clock estimate (**UNVERIFIED**) | Suggested timeout |
+| Target duration | Est. total LLM tokens (`plan`+`abc`+`music`) | Whole job, measured on 2026-12-31 | Suggested timeout |
 | --- | --- | --- | --- |
-| 60 s | ~2,000–4,000 | measured 126.2 s | `job_timeout_s = 1800` |
-| 180 s | ~5,500–10,000 | measured 325.8 s | `job_timeout_s = 1800` |
+| 60 s | ~2,000–4,000 | 126.2 s | `job_timeout_s = 1800` |
+| 180 s | ~5,500–10,000 | 325.8 s | `job_timeout_s = 1800` |
 
-Suggested starting Rondo `Requirements` values (update to measured peaks after the real trial, per
-`docs/adding-a-backend.md`):
+Rondo's `Requirements` values (to be replaced by measured peaks, per `docs/adding-a-backend.md`):
 
-- **`vram_mib = 13_500`** (measured after live trials; decode OOMs at 11,000) — supersedes the original 11,000 estimate matching `ComfyUiOptions.vram_mib` with Rondo's `safety_margin_mib = 512`,
-  requires `11,512 MiB` free (comfortably below the `16,055 MiB` free after Strata unload, while
-  giving ~4.5 GiB headroom over the 6.56 GiB total model weights for activations, KV cache, and
-  ROCm allocator overhead).
+- **`vram_mib = 13_500`**: a reserve. **The peak of a song has not been measured.** With Rondo's
+  `safety_margin_mib = 512` a job needs `14,012 MiB` free. Before the jobs of 2026-12-31 it was about
+  `15,950 MiB`, with Strata unloaded.
 - **`ram_mib = 10_000`** — covers loading the 6.6 GiB checkpoint plus Python/PyTorch/ComfyUI and
   `ffmpeg` buffers comfortably within 32 GB RAM (`min_available_ram_mib = 2048`).
 
 ### Fallback plan if ComfyUI OOMs or is too slow
 
 1. **In-ComfyUI mitigations (try in order):**
-   - If OOM occurs during VAE decode: swap `VAEDecodeAudio` → `VAEDecodeAudioTiled(tile_size=64, overlap=32)`.
-   - If OOM occurs because `--disable-dynamic-vram` keeps CLIP + DiT co-resident: remove
+   - OOM during VAE decode: has happened and is solved, see
+     [above](#vaedecodeaudio-vs-vaedecodeaudiotiled). 32 is the smallest tile that ComfyUI accepts.
+   - If OOM occurs elsewhere because `--disable-dynamic-vram` keeps CLIP + DiT co-resident: remove
      `--disable-dynamic-vram` (ComfyUI's `AceMusicFlashTextEncoder` and `AceMusicFlash` both
      implement `get_dynamic_vram__units()`).
    - If ABC generation blows the timeout: omit `AceMusicFlashGenerateABC` and run
@@ -570,76 +565,39 @@ IEEE float WAV is rejected).
 
 ## License
 
-The ACE Music v1 Flash source code repository is licensed under **Apache 2.0**, whereas the model
-weights (`ace_music_v1_flash_int8_convrot.safetensors`, converted from TimeDomain, Inc.'s ACE Music
-v1 Flash) are governed by the separate **ACE Music v1 Flash Community License Agreement**. Under the
-Community License (as reported from Hugging Face / upstream summaries; exact full legal text
-**UNVERIFIED** locally — review directly on
-[Hugging Face: Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash)
-before commercial release), commercial use such as generating music for games, videos, or internal
-workflows is permitted up to **$500,000 USD annual gross revenue** (with written notice to
-`support@acemusic.ai` if exceeded), public products require attribution to `acemusic.ai`, and
-operating a standalone music-generation service or API for third parties requires a separate written
-license regardless of revenue.
+What stood here came from summaries and was not verified. The text has been read since, and what follows
+from it is in [music.md](music.md#licence).
 
 ---
 
-## Trial checklist for the manager
+## Trial checklist
 
-Before turning the backend from `UNTRIED`/`PLANNED` to `AVAILABLE` (per `docs/adding-a-backend.md`):
+Before the backend goes from `UNTRIED` to `AVAILABLE` (per `docs/adding-a-backend.md`):
 
-1. **Verify checkpoint integrity:** Confirm `sha256sum ~/.local/share/local-ai-orchestrator/comfyui/models/checkpoints/ace_music_v1_flash_int8_convrot.safetensors`
-   matches `488199ccb20e60b094a89b4f0a1e3a1d490a474e82eafe81ccb7c8baaa7fa71f`.
-2. **Smoke test 1 (short 30 s instrumental, safe flags):** Launch ComfyUI with Rondo's standard
-   flags (`--disable-dynamic-vram --disable-cuda-graphs --reserve-vram=1.0`), submit the API prompt
-   with `duration=30.0`, `lyrics=""`, `format="flac"`. Confirm:
-   - `/api/prompt` returns `200` and a UUID `prompt_id`.
-   - `/api/history/<prompt_id>` contains `outputs.save.audio[0].filename` matching `music_\d+\.flac`.
-   - Record wall-clock times per stage (startup, checkpoint load, `plan`, `abc`, `music`, `KSampler`,
-     `VAEDecodeAudio`), peak VRAM (`rocm-smi` / sysfs), and peak host RAM.
-   - Convert FLAC → WAV with the `ffmpeg` command and confirm `artifacts.py:_check_wav` accepts it
-     at `48000 Hz`, 2 channels, non-silent audio.
-3. **Smoke test 2 (60 s Hungarian vocal song):** Submit a Hungarian lyric sheet (`[Verse 1]`,
-   `[Chorus]`) with `"Hungarian-language vocals"` in `caption` and `plan_mode="generate"`. Inspect
-   ComfyUI logs / generated plan (if logged) and listen to the output WAV:
-   - Confirm vocals are in intelligible Hungarian (check `ö/ő/ü/ű/á/é/í` pronunciation and stress).
-   - If the planner misdetects the language (falls back to English), re-test with
-     `plan_mode="use supplied plan"` + `plan_mode.plan="language: hu\n"` (plus explicit BPM/key/meter).
-4. **Long-duration stress test (180 s Hungarian vocal song):** Measure total runtime, peak VRAM
-   during LLM, DiT, and VAE decode, and confirm Strata LLM restores cleanly afterwards.
-   - If `VAEDecodeAudio` OOMs, re-test with `VAEDecodeAudioTiled(tile_size=64, overlap=32)`.
-   - If LLM decode exceeds ~600 s with `--disable-cuda-graphs`, run an A/B test without
-     `--disable-cuda-graphs` (and optionally without `--disable-dynamic-vram`) and verify there are
-     no hangs, audio artifacts, or leftover VRAM after process exit.
-5. **Update contract & budgets:** Record measured peak VRAM/RAM into backend `Options` defaults,
-   extend `tests/compat/comfyui/record.py` (or a music compat recorder) with the ACE Music Flash
-   nodes, and set `job_timeout_s` based on the measured 180 s wall-clock time with ≥2× safety margin.
-6. **Review full Community License text** on Hugging Face before using generated outputs in any
-   commercial release.
+| Step | State on 2026-12-31 |
+| --- | --- |
+| SHA-256 of the checkpoint | done, it is the one of the template |
+| 60 s song with Hungarian lyrics | done: 54.96 s of sound, 48 kHz stereo, no silence |
+| 180 s song with Hungarian lyrics | done: 179.72 s of sound, 48 kHz stereo, no silence. The LLM came back after both |
+| Listen: is the Hungarian intelligible (`ö/ő/ü/ű/á/é/í`, stress)? | **open.** If the language is wrong, try `plan_mode="use supplied plan"` with `plan_mode.plan="language: hu\n"` |
+| 30 s instrumental | **open** |
+| Peak VRAM and RAM, measured, into the defaults of the options | **open** |
+| ACE nodes in the contract of `tests/compat/comfyui/record.py` | done |
+| Read the full license | done, see [music.md](music.md#licence) |
 
 ---
 
 ## Uncertainties
 
-All items below could **not** be verified without running a live GPU job or downloading external files:
-
-1. **UNVERIFIED — Actual RX 9070 XT (`gfx1201`) wall-clock speed and token/s:** Eager `FlashLM`
-   decoding with `--disable-dynamic-vram --disable-cuda-graphs` on `torch==2.15.0+rocm10.2.0` has
-   never been timed; the 45–240 s (60 s) and 120–600 s (180 s) estimates are rough bounds.
-2. **UNVERIFIED — Actual peak VRAM and host RAM:** Total model weights are verified at 6.56 GiB,
-   and KV/DeltaNet caches + VAE chunks are bounded in source, but actual ROCm allocator behavior,
-   whether ComfyUI offloads CLIP before DiT/VAE under `--disable-dynamic-vram`, and whether
-   `VAEDecodeAudio` needs `VAEDecodeAudioTiled(64, 32)` are unmeasured.
-3. **UNVERIFIED — `comfy-kitchen==0.2.45` HIP kernels on `gfx1201` + ROCm 10.2:** Native
-   `wmma_gfx12` binaries exist for `convrot` INT8 and `gated_delta_decode_deferred`, but numeric
-   correctness (no NaN/silence/noise) and driver stability on this card are untested.
-4. **UNVERIFIED — Hungarian vocal quality and auto-language detection:** Both tokenizers round-trip
-   Hungarian text cleanly, and external summaries list Hungarian among the 30 languages, but actual
-   sung Hungarian intelligibility and whether `plan_mode="generate"` consistently emits
-   `language: hu` (instead of triggering ComfyUI's `"en"` fallback) are untested.
-5. **UNVERIFIED — On-disk checkpoint SHA-256:** File byte size (`6,916,029,163` B) and safetensors
-   header/metadata match, but `sha256sum` over the full 6.9 GB file was not run.
-6. **UNVERIFIED — Exact verbatim text of the Community License Agreement:** Summarized from web
-   search results; the canonical license document was not fetched locally.
-7. **UNVERIFIED — `acemusic` 0.4.4 + vLLM ROCm fallback viability on `gfx1201` / ROCm 10.2:**
+1. **UNVERIFIED — peak VRAM and host RAM:** Total model weights are 6.56 GiB, and what the decoder asks
+   for is known from the failed trials. Whether ComfyUI offloads CLIP before DiT/VAE under
+   `--disable-dynamic-vram`, and what the peak of a whole song is, was not measured.
+2. **UNVERIFIED — Hungarian vocal quality and auto-language detection:** Both tokenizers round-trip
+   Hungarian text cleanly, and the model card lists Hungarian among its 30 languages. Nobody has judged
+   the singing of the two songs yet, nor looked whether `plan_mode="generate"` emitted `language: hu`
+   (instead of triggering ComfyUI's `"en"` fallback).
+3. **UNVERIFIED — `comfy-kitchen==0.2.45` HIP kernels on `gfx1201` + ROCm 10.2:** Two songs came out
+   without silence and without gaps. Whether the numbers are exactly right was not compared with anything.
+4. **UNVERIFIED — time of each stage:** Only whole jobs were timed.
+5. **UNVERIFIED — `acemusic` 0.4.4 + vLLM ROCm fallback viability on `gfx1201` / ROCm 10.2:**
    Not installed or tested on this host.

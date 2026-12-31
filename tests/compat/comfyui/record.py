@@ -1,4 +1,4 @@
-"""Writes down what the installed ComfyUI accepts: its options, and the nodes that the backend uses.
+"""Writes down what the installed ComfyUI accepts: its options, and the nodes that the backends use.
 
     .venv/bin/python tests/compat/comfyui/record.py
 
@@ -17,9 +17,11 @@ from pathlib import Path
 
 from local_ai_orchestrator import loopback, paths
 from local_ai_orchestrator.backends.comfyui import _FLAGS, ComfyUiOptions, _workflow
-from local_ai_orchestrator.capabilities import ImageEdit, ImageGenerate
+from local_ai_orchestrator.backends.music import MusicOptions, _api_prompt, _music_workflow
+from local_ai_orchestrator.capabilities import ImageEdit, ImageGenerate, MusicGenerate
 
 CONTRACT = Path(__file__).parents[2] / "fakes/comfyui_contract.json"
+WITH_INPUTS = "COMFY_DYNAMICCOMBO_V3"  # a list of which each choice can bring inputs of its own
 OPTIONS = """
 import json, sys
 sys.path.insert(0, sys.argv.pop())
@@ -36,6 +38,7 @@ def main() -> None:
     flows = (
         _workflow(ImageGenerate(prompt="x", seed=1), settings),
         _workflow(ImageEdit(prompt="x", input_image=Path("/x.png"), seed=1), settings),
+        _api_prompt(_music_workflow(MusicGenerate(prompt="x", seed=1), MusicOptions())),
     )
     with tempfile.TemporaryDirectory() as home:
         port = loopback.free_port()
@@ -80,13 +83,25 @@ def ask(port: int, path: str) -> dict:
 
 def node(info: dict) -> dict:
     """What it needs, what it takes besides, and what it gives. Choices are left out: they are long,
-    and those that matter here depend on the files that are installed."""
+    and those that matter here depend on the files that are installed. An input that comes with a choice
+    of another one is called ``other.name``, as in a workflow, and counts as one that it takes besides."""
 
-    def types(group: str) -> dict:
-        inputs = info["input"].get(group, {}).items()
-        return {name: "COMBO" if isinstance(spec[0], list) else spec[0] for name, spec in inputs}
+    def types(inputs: dict) -> dict:
+        return {
+            name: "COMBO" if isinstance(kind, list) or kind == WITH_INPUTS else kind
+            for name, (kind, *_) in inputs.items()
+        }
 
-    return {"required": types("required"), "optional": types("optional"), "outputs": info["output"]}
+    needs, besides = (info["input"].get(group, {}) for group in ("required", "optional"))
+    with_a_choice = {
+        f"{name}.{inner}": spec
+        for name, (kind, *more) in (needs | besides).items()
+        if kind == WITH_INPUTS
+        for choice in more[0]["options"]
+        for inputs in choice["inputs"].values()
+        for inner, spec in inputs.items()
+    }
+    return {"required": types(needs), "optional": types(besides | with_a_choice), "outputs": info["output"]}
 
 
 if __name__ == "__main__":

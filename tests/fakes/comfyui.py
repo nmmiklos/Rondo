@@ -1,6 +1,7 @@
 """A stand-in for ComfyUI: takes the same options, checks a workflow against what the real one has
 said about its nodes (see tests/compat/comfyui/record.py), and answers in the same words. It draws a
-test pattern, never touches a GPU, and misbehaves as the file ``behaviour`` next to it says.
+test pattern or plays a beep, never touches a GPU, and misbehaves as the file ``behaviour`` next to it
+says.
 
 ``install`` puts it where the real one would be."""
 
@@ -25,7 +26,9 @@ SMALL_MODELS = (
     "text_encoders/qwen_3_4b_fp4_flux2.safetensors",
     "vae/flux2-vae.safetensors",
 )
+MUSIC_MODELS = ("checkpoints/ace_music_v1_flash_int8_convrot.safetensors",)
 _LOADERS = {
+    "CheckpointLoaderSimple": ("ckpt_name", "checkpoints"),
     "UNETLoader": ("unet_name", "diffusion_models"),
     "CLIPLoader": ("clip_name", "text_encoders"),
     "VAELoader": ("vae_name", "vae"),
@@ -68,7 +71,7 @@ def read_options(argv, takes_a_value):
 
 def objections(workflow, nodes):
     """What the real ComfyUI would refuse: unknown nodes and inputs, and links that do not fit."""
-    if not any(node["class_type"] == "SaveImage" for node in workflow.values()):
+    if not any(node["class_type"] in ("SaveImage", "SaveAudioAdvanced") for node in workflow.values()):
         yield "Prompt has no outputs"
     for name, node in workflow.items():
         kind, inputs = nodes.get(node["class_type"]), node["inputs"]
@@ -100,6 +103,8 @@ def serve(argv):
     print("\x1b[32m[INFO]\x1b[0m this is not the real ComfyUI", flush=True)
     if behaviour == "does not start":
         sys.exit("ModuleNotFoundError: No module named 'torch'")
+    if behaviour == "is deaf":
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
 
     def run(job, workflow):
         time.sleep(0.3)
@@ -116,8 +121,15 @@ def serve(argv):
             done["status"]["messages"].append(["execution_interrupted", {}])
         else:
             done["status"] = {"status_str": "success", "messages": []}
-            done["outputs"]["save"] = {"images": [{"filename": draw(workflow), "type": "output"}]}
+            if workflow["save"]["class_type"] == "SaveImage":
+                saved = {"images": [{"filename": draw(workflow), "type": "output"}]}
+            else:
+                saved = {"audio": [{"filename": play(workflow), "subfolder": "", "type": "output"}]}
+            done["outputs"]["save"] = saved
         history[job] = done
+        if behaviour == "crashes afterwards":
+            time.sleep(1)
+            os.kill(os.getpid(), signal.SIGSEGV)
 
     def draw(workflow):
         width, height = (workflow["canvas"]["inputs"][side] for side in ("width", "height"))
@@ -133,6 +145,13 @@ def serve(argv):
         else:
             write_png(path, width + 16 * (behaviour == "paints another size"), height, seed=1)
         return behaviour.removeprefix("says it is ") if behaviour.startswith("says it is ") else name
+
+    def play(workflow):
+        """Not a real FLAC, because the stand-in for ffmpeg only copies it."""
+        name = workflow["save"]["inputs"]["filename_prefix"] + "_00001.flac"
+        pitch = 0 if behaviour == "plays nothing" else 440
+        write_wav(Path(options["--output-directory"], name), seconds=1, pitch_hz=pitch)
+        return name
 
     def missing_files(workflow):
         for node in workflow.values():
@@ -204,7 +223,7 @@ def write_flat_png(path, width, height):
 
 
 if __name__ == "__main__":
-    from local_ai_orchestrator.backends.testdata import write_png
+    from local_ai_orchestrator.backends.testdata import write_png, write_wav
 
     HERE = Path(sys.argv[0]).parent
     serve(sys.argv[1:])

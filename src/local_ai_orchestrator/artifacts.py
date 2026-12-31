@@ -106,12 +106,16 @@ def _check_wav(file: BinaryIO, size: int) -> dict[str, Any]:
         frames, rate, channels = audio.getnframes(), audio.getframerate(), audio.getnchannels()
         if not frames or not rate:
             raise _Invalid("it contains no sound")
+        frame = channels * audio.getsampwidth()
         found = 0
+        first = b""
         heard = False
         while part := audio.readframes(1 << 16):
             found += len(part)
-            heard = heard or any(part)
-        if found != frames * channels * audio.getsampwidth():
+            first = first or part[:frame]
+            # The same value everywhere cannot be heard, whatever it is. Broken numbers end like that.
+            heard = heard or part != first * (len(part) // frame)
+        if found != frames * frame:
             raise _Invalid("it is shorter than its header says")
         if not heard:
             raise _Invalid("it is silent")
